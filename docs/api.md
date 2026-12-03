@@ -36,6 +36,7 @@ La API está en `api/` y no en `src/` porque es un tipo de código distinto: `sr
 | `GET /perfiles` | `familia` (repetible), `espesor_min`, `espesor_max`, `curvatura_min`, `curvatura_max` | Catálogo de perfiles que cumplen los filtros, ordenado por archivo |
 | `GET /perfiles/{archivo}` | `archivo` en la ruta | Datos de un perfil |
 | `GET /perfiles/{archivo}/coordenadas` | `archivo` en la ruta | `{"archivo", "x": [...], "y": [...]}` en orden Selig |
+| `GET /perfiles/{archivo}/polares` | `archivo` en la ruta | Una entrada por Reynolds: `reynolds`, `estado`, `valida`, `reintento`, `cl_max_en_limite` y las listas `alpha`, `cl`, `cd`, `cm` y `post_perdida` (ver [`xfoil.md`](xfoil.md)) |
 
 La documentación interactiva, generada por FastAPI, está en `http://localhost:8000/docs`.
 
@@ -93,6 +94,13 @@ El recuento se hace en SQL (`GROUP BY`) y no en Python: viajan unas 26 filas en 
 - **404 si el perfil no existe**, en lugar de un error 500. En las coordenadas, "sin puntos" equivale a "no existe": la carga validó que los 1.656 perfiles tienen sus puntos.
 - **Coordenadas como dos listas**, `x` e `y`, en lugar de una lista de puntos `{"x", "y"}`. Es el formato que usan las librerías de gráficos, y la respuesta ocupa aproximadamente la mitad.
 
+### Polares
+
+- **Una entrada por Reynolds**, con la calidad de `calculos` y los puntos de `polares` en listas, el mismo formato que las coordenadas. Así el frontend puede avisar de las polares no válidas o con el CL máximo en el límite sin más peticiones.
+- **Las polares sin ningún punto también se devuelven**, con las listas vacías, para que la interfaz pueda indicar que XFOIL no convergió a ese Reynolds.
+- **Dos consultas** (cálculos y puntos del perfil) en lugar de un `JOIN`: con un `JOIN`, los datos de calidad se repetirían en cada uno de los ~350 puntos. Los puntos se reparten por Reynolds en Python con un diccionario.
+- **404 si el perfil no tiene cálculos**: todos los perfiles del catálogo tienen sus 8 cálculos, así que "sin cálculos" equivale a "no existe".
+
 ## 4. Docker
 
 ### Imagen
@@ -146,6 +154,9 @@ fastapi dev api/main.py
 | `/perfiles/n0012.dat` | `simetrico: true`, `x_f_max: null` |
 | `/perfiles/naca2412.dat/coordenadas` | `x` e `y` de la misma longitud; `x` empieza en 1, baja a 0 y vuelve a 1 |
 | `/perfiles/noexiste.dat` | Error 404 |
+| `/perfiles/naca2412.dat/polares` | 8 entradas de 50000 a 9000000; listas de la misma longitud y `alpha` ordenado |
+| `/perfiles/fx61163.dat/polares` | 8 entradas con las listas vacías |
+| `/perfiles/noexiste.dat/polares` | Error 404 |
 
 ## 7. Limitaciones y pasos futuros
 
