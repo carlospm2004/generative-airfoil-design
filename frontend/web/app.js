@@ -8,6 +8,8 @@ const TINTA = "#18212c";
 const GRAFITO = "#5a646f";
 const NARANJA = "#e5501b";
 const FUENTE = "Barlow, system-ui, sans-serif";
+// Rampa de un solo tono (claro -> oscuro) para los Reynolds: el orden se lee en la claridad
+const COLORES_RE = ["#84b9f3", "#6aabf1", "#519ced", "#338ced", "#2370cd", "#1b64be", "#0f4a96", "#0e3d7e"];
 
 const estado = {
   familias: [],          // [{familia, n_perfiles}]
@@ -15,6 +17,7 @@ const estado = {
   catalogo: [],          // resultado de los filtros
   orden: { columna: "nombre", ascendente: true },
   comparar: cargarComparador(),
+  polares: null,         // {archivo, datos, visibles: Set de Reynolds}
 };
 
 // ---------------------------------------------------------------- utilidades
@@ -302,6 +305,9 @@ async function mostrarPerfil(archivo) {
   for (const id of ["ficha-familia", "ficha-archivo", "ficha-descripcion"]) $(id).textContent = "";
   $("ficha-datos").replaceChildren();
   $("ficha-comparar").hidden = true;
+  $("selector-re").replaceChildren();
+  $("notas-polares").replaceChildren();
+  $("rejilla-polares").hidden = true;
 
   let perfil;
   let coordenadas;
@@ -349,6 +355,7 @@ async function mostrarPerfil(archivo) {
   );
 
   if (hayPlotly(grafico)) dibujarFicha(grafico, perfil, coordenadas);
+  mostrarPolares(archivo);
 }
 
 function dibujarFicha(grafico, perfil, coordenadas) {
@@ -390,6 +397,132 @@ function dibujarFicha(grafico, perfil, coordenadas) {
     xaxis: { ...ejeBase("x/c"), range: [-0.03, 1.03] },
     yaxis: { ...ejeBase("y/c"), scaleanchor: "x", scaleratio: 1 },
   }, configuracionBase());
+}
+
+// ---------------------------------------------------------------- polares (ficha)
+
+const SUPERINDICES = { "0": "⁰", "1": "¹", "2": "²", "3": "³", "4": "⁴", "5": "⁵", "6": "⁶", "7": "⁷", "8": "⁸", "9": "⁹" };
+
+// 50000 -> "5·10⁴", 1000000 -> "10⁶"
+function formatoRe(reynolds) {
+  const exponente = Math.floor(Math.log10(reynolds));
+  const mantisa = Math.round(reynolds / 10 ** exponente);
+  const potencia = `10${String(exponente).replace(/\d/g, (d) => SUPERINDICES[d])}`;
+  return mantisa === 1 ? potencia : `${mantisa}·${potencia}`;
+}
+
+async function mostrarPolares(archivo) {
+  const selector = $("selector-re");
+  const notas = $("notas-polares");
+  const rejilla = $("rejilla-polares");
+  selector.replaceChildren();
+  notas.replaceChildren(elemento("li", { texto: "Cargando polares…" }));
+
+  let datos;
+  try {
+    datos = await pedir(`/perfiles/${encodeURIComponent(archivo)}/polares`);
+  } catch (error) {
+    notas.replaceChildren(elemento("li", { texto: error.status === 404 ? "Este perfil no tiene polares calculadas." : mensajeError(error) }));
+    rejilla.hidden = true;
+    return;
+  }
+  if ($("vista-perfil").hidden) return;
+
+  const conPuntos = datos.filter((p) => p.alpha.length > 0);
+  if (conPuntos.length === 0) {
+    notas.replaceChildren(elemento("li", { texto: "XFOIL no convergió con este perfil a ningún número de Reynolds." }));
+    rejilla.hidden = true;
+    return;
+  }
+  rejilla.hidden = false;
+  estado.polares = { archivo, datos, visibles: new Set(conPuntos.map((p) => p.reynolds)) };
+
+  selector.replaceChildren(...datos.map((polar, i) => {
+    const vacia = polar.alpha.length === 0;
+    const marca = vacia ? " sin datos" : polar.valida ? "" : " no válida";
+    const boton = elemento("button", {
+      type: "button",
+      "aria-pressed": String(!vacia),
+      title: vacia ? "XFOIL no convergió a este Reynolds" : polar.valida ? "Mostrar u ocultar" : "Polar no válida: le faltan puntos en la zona lineal",
+      onclick: () => {
+        const visibles = estado.polares.visibles;
+        if (visibles.has(polar.reynolds)) visibles.delete(polar.reynolds);
+        else visibles.add(polar.reynolds);
+        boton.setAttribute("aria-pressed", String(visibles.has(polar.reynolds)));
+        dibujarPolares();
+      },
+    },
+      elemento("span", { clase: "color", style: `background:${COLORES_RE[i]}` }),
+      `Re = ${formatoRe(polar.reynolds)}`,
+      marca ? elemento("span", { clase: "marca", texto: marca }) : null,
+    );
+    if (vacia) boton.disabled = true;
+    return boton;
+  }));
+
+  const lista = (filtro) => datos.filter(filtro).map((p) => formatoRe(p.reynolds)).join(", ");
+  const avisos = [];
+  const vacias = lista((p) => p.alpha.length === 0);
+  const noValidas = lista((p) => p.alpha.length > 0 && !p.valida);
+  const enLimite = lista((p) => p.alpha.length > 0 && p.cl_max_en_limite);
+  if (vacias) avisos.push(`XFOIL no convergió a Re = ${vacias}.`);
+  if (noValidas) avisos.push(`Polares no válidas a Re = ${noValidas}: les faltan puntos entre −2° y 10°. Se muestran los puntos calculados.`);
+  if (enLimite) avisos.push(`A Re = ${enLimite} el CL máximo está en 20°, el límite del cálculo: la pérdida puede estar más allá.`);
+  avisos.push("XFOIL suele sobrestimar el CL máximo y retrasar la pérdida, sobre todo a Reynolds altos.");
+  notas.replaceChildren(...avisos.map((texto) => elemento("li", { texto })));
+
+  dibujarPolares();
+}
+
+// Divide una polar en dos tramos, antes y después de la pérdida. El tramo posterior empieza
+// en el último punto anterior para que la línea no quede cortada.
+function tramos(polar, x, y) {
+  const antes = { x: [], y: [] };
+  const despues = { x: [], y: [] };
+  polar.alpha.forEach((_, i) => {
+    if (!polar.post_perdida[i]) {
+      antes.x.push(x[i]); antes.y.push(y[i]);
+    } else {
+      if (despues.x.length === 0 && antes.x.length > 0) {
+        despues.x.push(antes.x[antes.x.length - 1]); despues.y.push(antes.y[antes.y.length - 1]);
+      }
+      despues.x.push(x[i]); despues.y.push(y[i]);
+    }
+  });
+  return [antes, despues];
+}
+
+function dibujarPolares() {
+  const { datos, visibles } = estado.polares;
+  const graficos = [
+    { id: "polar-cl", titulo: "Sustentación", x: (p) => p.alpha, y: (p) => p.cl, ejeX: "α (°)", ejeY: "CL", formato: "α = %{x:.1f}°<br>CL = %{y:.3f}" },
+    { id: "polar-cd", titulo: "Polar de resistencia", x: (p) => p.cd, y: (p) => p.cl, ejeX: "CD", ejeY: "CL", formato: "CD = %{x:.4f}<br>CL = %{y:.3f}" },
+    { id: "polar-ld", titulo: "Eficiencia", x: (p) => p.alpha, y: (p) => p.cl.map((cl, i) => cl / p.cd[i]), ejeX: "α (°)", ejeY: "L/D", formato: "α = %{x:.1f}°<br>L/D = %{y:.1f}" },
+    { id: "polar-cm", titulo: "Momento (respecto a c/4)", x: (p) => p.alpha, y: (p) => p.cm, ejeX: "α (°)", ejeY: "CM", formato: "α = %{x:.1f}°<br>CM = %{y:.4f}" },
+  ];
+
+  for (const grafico of graficos) {
+    const contenedor = $(grafico.id);
+    if (!hayPlotly(contenedor)) return;
+    const trazas = [];
+    datos.forEach((polar, i) => {
+      if (!visibles.has(polar.reynolds) || polar.alpha.length === 0) return;
+      const nombre = `Re = ${formatoRe(polar.reynolds)}`;
+      const [antes, despues] = tramos(polar, grafico.x(polar), grafico.y(polar));
+      const comun = { mode: "lines", name: nombre, hovertemplate: `${nombre}<br>${grafico.formato}<extra></extra>` };
+      trazas.push({ ...comun, ...antes, line: { color: COLORES_RE[i], width: 2 } });
+      if (despues.x.length) trazas.push({ ...comun, ...despues, line: { color: COLORES_RE[i], width: 2, dash: "dash" } });
+    });
+    Plotly.react(contenedor, trazas, {
+      ...disenoBase(),
+      margin: { l: 56, r: 12, t: 40, b: 48 },
+      title: { text: grafico.titulo, x: 0.01, xanchor: "left", font: { family: FUENTE, size: 15, color: TINTA } },
+      showlegend: false,
+      hovermode: "closest",
+      xaxis: { ...ejeBase(grafico.ejeX) },
+      yaxis: { ...ejeBase(grafico.ejeY) },
+    }, configuracionBase());
+  }
 }
 
 // ---------------------------------------------------------------- comparador
