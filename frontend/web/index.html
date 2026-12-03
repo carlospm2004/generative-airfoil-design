@@ -97,6 +97,27 @@
         <span class="muestra muestra-cuerda"></span> Cuerda
       </p>
       <dl class="datos" id="ficha-datos"></dl>
+
+      <section class="polares" aria-labelledby="titulo-polares">
+        <div class="polares-cabecera">
+          <div>
+            <h2 id="titulo-polares">Polares</h2>
+            <p class="explicacion">Calculadas con XFOIL (Ncrit = 9, Mach 0). Pulsa un número de Reynolds para mostrarlo u ocultarlo.</p>
+          </div>
+          <div class="selector-re" id="selector-re" role="group" aria-label="Números de Reynolds"></div>
+        </div>
+        <ul class="notas-polares" id="notas-polares"></ul>
+        <div class="rejilla-polares" id="rejilla-polares">
+          <div class="grafico grafico-polar" id="polar-cl" role="img" aria-label="Coeficiente de sustentación frente al ángulo de ataque"></div>
+          <div class="grafico grafico-polar" id="polar-cd" role="img" aria-label="Coeficiente de sustentación frente al de resistencia"></div>
+          <div class="grafico grafico-polar" id="polar-ld" role="img" aria-label="Eficiencia frente al ángulo de ataque"></div>
+          <div class="grafico grafico-polar" id="polar-cm" role="img" aria-label="Coeficiente de momento frente al ángulo de ataque"></div>
+        </div>
+        <p class="leyenda-ficha">
+          <span class="muestra muestra-polar"></span> Antes de la pérdida
+          <span class="muestra muestra-post"></span> Después de la pérdida (menos fiable)
+        </p>
+      </section>
     </section>
 
     <!-- Comparador -->

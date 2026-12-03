@@ -54,7 +54,7 @@ Con Python:
 Una interfaz para explorar los datos, con dos partes: una API (backend) que consulta la base de datos y una interfaz web (frontend) que muestra los resultados:
 
 - Catálogo de perfiles, filtrable por familia y características.
-- Ficha de cada perfil, con su forma dibujada y sus datos.
+- Ficha de cada perfil, con su forma dibujada, sus datos y sus polares calculadas con XFOIL.
 - Comparador para superponer varios perfiles y ver sus diferencias.
 - Mapa del dataset, donde cada punto es un perfil y se pueden ver agrupaciones.
 

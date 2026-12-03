@@ -194,6 +194,33 @@ input:focus, select:focus { border-color: var(--grafito); }
 .datos dd { margin: 0.15rem 0 0; font-family: var(--titulo); font-size: 1.75rem; font-weight: 600; line-height: 1.1; }
 .datos dd small { display: block; margin-top: 0.2rem; font-family: var(--texto); font-size: 0.875rem; font-weight: 400; color: var(--grafito); }
 
+/* Polares */
+.polares { margin-top: 2.5rem; }
+.polares-cabecera {
+  display: flex; justify-content: space-between; align-items: end; gap: 1rem 1.5rem; flex-wrap: wrap;
+  margin-bottom: 0.75rem;
+}
+.polares h2 { font-size: 1.75rem; }
+.selector-re { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+.selector-re button {
+  display: inline-flex; align-items: center; gap: 0.4rem;
+  font: inherit; font-size: 0.875rem; cursor: pointer;
+  padding: 0.3rem 0.6rem; border-radius: var(--radio);
+  border: 1px solid var(--linea); background: var(--papel); color: var(--grafito);
+}
+.selector-re button[aria-pressed="true"] { color: var(--tinta); border-color: var(--grafito); background: #fff; }
+.selector-re button:disabled { cursor: not-allowed; opacity: 0.55; }
+.selector-re .color { width: 0.8rem; height: 0.8rem; border-radius: 2px; }
+.selector-re button[aria-pressed="false"] .color { opacity: 0.3; }
+.selector-re .marca { font-size: 0.75rem; color: var(--naranja); }
+.notas-polares { margin: 0 0 1rem; padding: 0; list-style: none; color: var(--grafito); font-size: 0.875rem; }
+.notas-polares li { padding-left: 0.9rem; position: relative; max-width: 90ch; }
+.notas-polares li::before { content: ""; position: absolute; left: 0; top: 0.6em; width: 0.35rem; height: 0.35rem; border-radius: 50%; background: var(--naranja); }
+.rejilla-polares { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+.grafico-polar { height: 300px; }
+.muestra-polar { border-top: 2px solid #2370cd; }
+.muestra-post { border-top: 2px dashed #2370cd; }
+
 /* Comparador */
 .comparar-cabecera, .mapa-cabecera {
   display: flex; justify-content: space-between; align-items: end; gap: 1.5rem; flex-wrap: wrap;
@@ -236,6 +263,7 @@ input:focus, select:focus { border-color: var(--grafito); }
   .filtros { position: static; }
   .tabla-contenedor { max-height: none; }
   .anadir input { width: 100%; }
+  .rejilla-polares { grid-template-columns: 1fr; }
 }
 
 @media (prefers-reduced-motion: reduce) {
