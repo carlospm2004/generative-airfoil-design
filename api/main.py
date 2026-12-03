@@ -95,3 +95,41 @@ def coordenadas(archivo: str):
         "x": [fila["x"] for fila in filas],
         "y": [fila["y"] for fila in filas],
     }
+
+@app.get("/perfiles/{archivo}/polares")
+def polares(archivo: str):
+    """Devuelve las polares de un perfil (una por Reynolds), con su calidad y sus puntos."""
+    calculos = consultar(
+        """
+        SELECT reynolds, estado, valida, reintento, cl_max_en_limite
+        FROM calculos
+        WHERE archivo = %s
+        ORDER BY reynolds
+        """,
+        (archivo,),
+    )
+    if not calculos:
+        raise HTTPException(status_code=404, detail=f"No existe el perfil {archivo}")
+
+    puntos = consultar(
+        """
+        SELECT reynolds, alpha, cl, cd, cm, post_perdida
+        FROM polares
+        WHERE archivo = %s
+        ORDER BY reynolds, alpha
+        """,
+        (archivo,),
+    )
+
+    # Una entrada por Reynolds, con listas vacías para rellenar con sus puntos
+    por_reynolds = {}
+    for calculo in calculos:
+        calculo.update({"alpha": [], "cl": [], "cd": [], "cm": [], "post_perdida": []})
+        por_reynolds[calculo["reynolds"]] = calculo
+
+    for punto in puntos:
+        polar = por_reynolds[punto["reynolds"]]
+        for magnitud in ("alpha", "cl", "cd", "cm", "post_perdida"):
+            polar[magnitud].append(punto[magnitud])
+
+    return calculos
